@@ -1,0 +1,44 @@
+name: SSH Login Automation
+timeout: 30s
+
+vars:
+  host: 192.168.1.100
+  user: admin
+  port: "22"
+
+steps:
+  - log: "Connecting to ${user}@${host} on port ${port}..."
+  - spawn: "ssh -p ${port} ${user}@${host}"
+  
+  # Handle host key verification prompt or direct password prompt
+  - expect:
+      - "Are you sure you want to continue connecting"
+      - "password:"
+      - "Password:"
+    timeout: 10s
+    on_error:
+      - log: "Connection timed out or host unreachable."
+      - exit: 1
+
+  - if: "match == 0"
+    then:
+      - sendline: "yes"
+      - expect:
+          - "password:"
+          - "Password:"
+        timeout: 10s
+
+  # Send password from environment variable
+  - sendline: "${env.SSH_PASSWORD}"
+
+  # Wait for shell prompt
+  - expect:
+      - "$"
+      - "#"
+      - ">"
+    timeout: 15s
+
+  - log: "Successfully authenticated to remote host!"
+  - sendline: "uname -a"
+  - expect: "$"
+  - sendline: "exit"

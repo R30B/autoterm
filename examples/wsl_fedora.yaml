@@ -1,0 +1,75 @@
+name: WSL Fedora Automation
+timeout: 30s
+
+vars:
+  distro: Fedora
+  user: r30b
+  prompt: "]$"
+  root_prompt: "]#"
+  sudo_password: "fedora"
+
+steps:
+  # 1. Spawn WSL Fedora session in interactive mode (-i instructs bash to render $PS1 prompt)
+  - log: "Spawning WSL session for distribution ${distro}..."
+  - spawn: "wsl.exe -d ${distro} bash -i"
+
+  # 2. Wait for initial user prompt
+  - expect:
+      - "${prompt}"
+      - "${user}"
+    timeout: 15s
+    on_error:
+      - log: "Failed to detect shell prompt for user ${user}"
+      - exit: 1
+
+  # 3. Run ls command and wait for prompt
+  - log: "Running ls command..."
+  - sendline: "ls -la"
+  - expect:
+      - "${prompt}"
+      - "${user}"
+    timeout: 10s
+
+  # 4. Run pwd command and wait for prompt
+  - log: "Running pwd command..."
+  - sendline: "pwd"
+  - expect:
+      - "${prompt}"
+      - "${user}"
+    timeout: 10s
+
+  # 5. Elevate to root using sudo bash (-S reads password from stdin, -i starts interactive shell with prompt)
+  - log: "Switching to root mode using sudo bash..."
+  - sendline: "sudo -S bash -i"
+
+  # Handle optional sudo password prompt or direct root prompt
+  - expect:
+      - "password for"
+      - "${root_prompt}"
+      - "root@"
+    timeout: 10s
+
+  - if: "match == 0"
+    then:
+      - sendline: "${sudo_password}"
+      - expect:
+          - "${root_prompt}"
+          - "root@"
+        timeout: 10s
+        on_error:
+          - log: "Authentication failed. Please check your sudo password."
+          - exit: 1
+
+  # 6. Verify root mode
+  - log: "Successfully authenticated into root mode!"
+  - sendline: "whoami && id"
+  - expect: "root"
+    timeout: 5s
+
+  # 7. Clean exit back to user prompt, then exit session
+  - sendline: "exit"
+  - expect:
+      - "${prompt}"
+      - "${user}"
+    timeout: 5s
+  - sendline: "exit"

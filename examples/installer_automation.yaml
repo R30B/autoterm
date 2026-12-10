@@ -1,0 +1,25 @@
+name: Interactive Console Installer Automation
+timeout: 45s
+
+vars:
+  install_dir: "C:\\Program Files\\MyTool"
+  enable_service: "Y"
+
+steps:
+  - log: "Launching interactive installer setup..."
+  - spawn: "cmd.exe"
+  - expect: ">"
+
+  - sendline: "echo Welcome to Installer Setup! & echo Install directory [C:\\Program Files\\MyTool]:"
+  - expect: "Install directory [C:\\Program Files\\MyTool]:"
+  - sendline: "${install_dir}"
+
+  - sendline: "echo Enable background service? (Y/N):"
+  - expect: "Enable background service? (Y/N):"
+  - sendline: "${enable_service}"
+
+  - sendline: "echo Installation in progress... & echo Installation completed successfully."
+  - expect: "Installation completed successfully."
+
+  - log: "Installer completed with exit code 0."
+  - sendline: "exit"

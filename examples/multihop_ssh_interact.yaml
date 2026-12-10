@@ -1,0 +1,115 @@
+name: Multi-Hop SSH Automation with Live Human Passthrough
+timeout: 180s
+
+vars:
+  vm1_ip: "192.168.1.12"
+  vm2_ip: "192.168.1.13"
+  vm3_ip: "192.168.1.14"
+  user: "bodhi"
+  ssh_password: "bodhi"
+  sudo_password: "bodhi"
+  prompt: ":~$"
+  root_prompt: "#"
+
+steps:
+  # ─── Hop 1: Host -> VM1 (192.168.1.5) ─────────────────────────────────────
+  - log: "Connecting to VM1 at ${vm1_ip} as user '${user}'..."
+  - spawn: "ssh -o StrictHostKeyChecking=accept-new ${user}@${vm1_ip}"
+
+  - expect:
+      - "Are you sure you want to continue connecting"
+      - "assword:"
+      - "${prompt}"
+    timeout: 15s
+
+  - if: "match == 0"
+    then:
+      - sendline: "yes"
+      - expect:
+          - "assword:"
+          - "${prompt}"
+        timeout: 15s
+
+  - if: "match == 1"
+    then:
+      - sendline: "${ssh_password}"
+      - expect: "${prompt}"
+        timeout: 15s
+
+  - log: "Successfully authenticated to VM1 (${vm1_ip})!"
+
+  # ─── Hop 2: VM1 -> VM2 (192.168.1.10) ─────────────────────────────────────
+  - log: "Hopping from VM1 to VM2 at ${vm2_ip}..."
+  - sendline: "ssh -o StrictHostKeyChecking=accept-new ${user}@${vm2_ip}"
+
+  - expect:
+      - "Are you sure you want to continue connecting"
+      - "assword:"
+      - "${prompt}"
+    timeout: 15s
+
+  - if: "match == 0"
+    then:
+      - sendline: "yes"
+      - expect:
+          - "assword:"
+          - "${prompt}"
+        timeout: 15s
+
+  - if: "match == 1"
+    then:
+      - sendline: "${ssh_password}"
+      - expect: "${prompt}"
+        timeout: 15s
+
+  - log: "Successfully hopped into VM2 (${vm2_ip})!"
+
+  # ─── Hop 3: VM2 -> VM3 (192.168.1.12) ─────────────────────────────────────
+  - log: "Hopping from VM2 to target node VM3 at ${vm3_ip}..."
+  - sendline: "ssh -o StrictHostKeyChecking=accept-new ${user}@${vm3_ip}"
+
+  - expect:
+      - "Are you sure you want to continue connecting"
+      - "assword:"
+      - "${prompt}"
+    timeout: 15s
+
+  - if: "match == 0"
+    then:
+      - sendline: "yes"
+      - expect:
+          - "assword:"
+          - "${prompt}"
+        timeout: 15s
+
+  - if: "match == 1"
+    then:
+      - sendline: "${ssh_password}"
+      - expect: "${prompt}"
+        timeout: 15s
+
+  - log: "Successfully reached target node VM3 (${vm3_ip})!"
+
+  # ─── Elevate to Root on VM3 (sudo bash) ───────────────────────────────────
+  - log: "Switching to root mode on VM3 using 'sudo bash'..."
+  - sendline: "sudo bash"
+
+  - expect:
+      - "assword"
+      - "${root_prompt}"
+    timeout: 10s
+
+  - if: "match == 0"
+    then:
+      - sendline: "${sudo_password}"
+      - expect: "${root_prompt}"
+        timeout: 10s
+
+  - log: "Successfully obtained root privileges on VM3!"
+
+  # ─── Live Human Interactive Passthrough ───────────────────────────────────
+  - log: "Handing live control over to human operator..."
+  - interact:
+      escape: "ctrl+]"
+
+  - log: "Multi-hop interactive session completed successfully!"

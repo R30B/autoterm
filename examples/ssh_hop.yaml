@@ -1,0 +1,50 @@
+name: SSH Multi-Hop (Bastion Jump) Automation
+timeout: 60s
+
+vars:
+  bastion_host: bastion.internal.net
+  bastion_user: jumpuser
+  target_host: db-prod-01.internal.net
+  target_user: dbadmin
+
+steps:
+  # ─── Hop 1: Connect to Bastion ──────────────────────────────────────────────
+  - log: "Connecting to Bastion host ${bastion_host}..."
+  - spawn: "ssh ${bastion_user}@${bastion_host}"
+
+  - expect:
+      - "password:"
+      - "Password:"
+    timeout: 15s
+
+  - sendline: "${env.BASTION_PASSWORD}"
+
+  # Wait for bastion shell prompt
+  - expect: "$"
+    timeout: 15s
+  - log: "Logged into Bastion successfully. Now hopping to internal target..."
+
+  # ─── Hop 2: Connect from Bastion to Target Host ────────────────────────────
+  - sendline: "ssh ${target_user}@${target_host}"
+
+  - expect:
+      - "password:"
+      - "Password:"
+    timeout: 15s
+
+  - sendline: "${env.TARGET_PASSWORD}"
+
+  # Wait for target shell prompt
+  - expect: "$"
+    timeout: 15s
+  - log: "Successfully hopped into ${target_host}!"
+
+  # Run diagnostic commands on target host
+  - sendline: "hostname && whoami"
+  - expect: "$"
+
+  # Graceful teardown of nested sessions
+  - sendline: "exit"
+  - expect: "$"
+  - log: "Returned to bastion. Exiting bastion..."
+  - sendline: "exit"

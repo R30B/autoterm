@@ -1,0 +1,134 @@
+name: session_multihop_ssh
+description: Multi-Hop SSH in an Existing Active Session (Host -> VM1 -> VM2 -> VM3 -> Root)
+default_timeout_ms: 15000
+
+vars:
+  vm1_ip: "192.168.1.12"
+  vm2_ip: "192.168.1.13"
+  vm3_ip: "192.168.1.14"
+  user: "bodhi"
+  ssh_password: "bodhi"
+  sudo_password: "bodhi"
+  prompt: ":~$"
+  root_prompt: "#"
+
+steps:
+  # ─── Hop 1: Host -> VM1 (192.168.1.5) ─────────────────────────────────────
+  - log: "Connecting to VM1 at ${vm1_ip} as user '${user}'..."
+  - sendline: "ssh -o StrictHostKeyChecking=accept-new ${user}@${vm1_ip}"
+
+  - expect:
+      - "Are you sure you want to continue connecting"
+      - "assword:"
+      - "${prompt}"
+    timeout: 15s
+    on_error:
+      - log: "Failed to connect to VM1 (${vm1_ip})"
+      - exit: 1
+
+  - if: "match == 0"
+    then:
+      - sendline: "yes"
+      - expect:
+          - "assword:"
+          - "${prompt}"
+        timeout: 15s
+
+  - if: "match == 1"
+    then:
+      - sendline: "${ssh_password}"
+      - expect: "${prompt}"
+        timeout: 15s
+
+  - log: "Successfully authenticated to VM1 (${vm1_ip})!"
+  - sendline: "hostname && hostname -I"
+  - expect: "${prompt}"
+    timeout: 10s
+
+  # ─── Hop 2: VM1 -> VM2 (192.168.1.10) ─────────────────────────────────────
+  - log: "Hopping from VM1 to VM2 at ${vm2_ip}..."
+  - sendline: "ssh -o StrictHostKeyChecking=accept-new ${user}@${vm2_ip}"
+
+  - expect:
+      - "Are you sure you want to continue connecting"
+      - "assword:"
+      - "${prompt}"
+    timeout: 15s
+    on_error:
+      - log: "Failed to hop to VM2 (${vm2_ip})"
+      - exit: 1
+
+  - if: "match == 0"
+    then:
+      - sendline: "yes"
+      - expect:
+          - "assword:"
+          - "${prompt}"
+        timeout: 15s
+
+  - if: "match == 1"
+    then:
+      - sendline: "${ssh_password}"
+      - expect: "${prompt}"
+        timeout: 15s
+
+  - log: "Successfully hopped into VM2 (${vm2_ip})!"
+  - sendline: "hostname && hostname -I"
+  - expect: "${prompt}"
+    timeout: 10s
+
+  # ─── Hop 3: VM2 -> VM3 (192.168.1.12) ─────────────────────────────────────
+  - log: "Hopping from VM2 to target node VM3 at ${vm3_ip}..."
+  - sendline: "ssh -o StrictHostKeyChecking=accept-new ${user}@${vm3_ip}"
+
+  - expect:
+      - "Are you sure you want to continue connecting"
+      - "assword:"
+      - "${prompt}"
+    timeout: 15s
+    on_error:
+      - log: "Failed to hop to VM3 (${vm3_ip})"
+      - exit: 1
+
+  - if: "match == 0"
+    then:
+      - sendline: "yes"
+      - expect:
+          - "assword:"
+          - "${prompt}"
+        timeout: 15s
+
+  - if: "match == 1"
+    then:
+      - sendline: "${ssh_password}"
+      - expect: "${prompt}"
+        timeout: 15s
+
+  - log: "Successfully reached target node VM3 (${vm3_ip})!"
+  - sendline: "hostname && hostname -I"
+  - expect: "${prompt}"
+    timeout: 10s
+
+  # ─── Elevate to Root on VM3 (sudo su -) ───────────────────────────────────
+  - log: "Switching to root mode on VM3 using 'sudo su -'..."
+  - sendline: "sudo su -"
+
+  - expect:
+      - "assword"
+      - "${root_prompt}"
+    timeout: 10s
+    on_error:
+      - log: "Failed to initiate sudo su - on VM3"
+      - exit: 1
+
+  - if: "match == 0"
+    then:
+      - sendline: "${sudo_password}"
+      - expect: "${root_prompt}"
+        timeout: 10s
+
+  # ─── Live Interactive Passthrough (Ctrl+] to detach) ───────────────────────
+  - interact:
+      escape: "^]"
+
+  - log: "Successfully obtained root privileges on VM3 (#)! Session is ready."

@@ -1,0 +1,26 @@
+name: Interactive Console Passthrough Demo
+timeout: 60s
+
+steps:
+  # 1. Automate initial startup
+  - log: "Spawning command shell..."
+  - spawn: "cmd.exe"
+
+  - expect: ">"
+    timeout: 5s
+
+  # 2. Run automated commands
+  - log: "Running automated setup commands..."
+  - sendline: "echo [autoterm] Automated setup complete. Handing session to human operator."
+  - expect: ">"
+    timeout: 5s
+
+  # 3. Hand live control over to human operator
+  - log: "Entering live interactive mode (press Ctrl+] to detach)..."
+  - interact:
+      escape: "ctrl+]"
+
+  # 4. Resume automation after detachment
+  - log: "Automation resumed. Cleaning up session..."
+  - sendline: "exit"
+  - log: "Session finished successfully!"
